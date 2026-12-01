@@ -1,10 +1,7 @@
 ---
 - name: Cockpit | configure reverse-proxy-aware WebSocket origins
-  ansible.builtin.copy:
-    content: |
-      [WebService]
-      Origins = https://{{ cockpit_public_hostname }} wss://{{ cockpit_public_hostname }}
-      ProtocolHeader = X-Forwarded-Proto
+  ansible.builtin.template:
+    src: cockpit.conf.j2
     dest: /etc/cockpit/cockpit.conf
     owner: root
     group: root
@@ -18,3 +15,25 @@
     enabled: true
     state: started
   become: true
+
+# The full tcharl.ansible_routing role is deliberately not imported here: its
+# prerequisites (IP forwarding, conntrack tuning) target forwarding hosts,
+# not a plain service endpoint. ansible.posix.firewalld is the native module
+# for the single port rule; it is gated on firewalld actually running so a
+# host without an active firewall converges cleanly instead of failing.
+
+- name: Cockpit | check whether firewalld is active
+  ansible.builtin.service_facts:
+
+- name: Cockpit | open Cockpit tcp port in firewalld zone {{ cockpit_firewalld_zone }}
+  ansible.posix.firewalld:
+    zone: "{{ cockpit_firewalld_zone }}"
+    port: "{{ cockpit_tcp_port }}/tcp"
+    permanent: true
+    immediate: true
+    state: enabled
+  become: true
+  # service_facts keys are unit-suffixed ("firewalld.service"), not bare names.
+  when:
+    - "'firewalld.service' in ansible_facts.services"
+    - ansible_facts.services['firewalld.service'].state == 'running'

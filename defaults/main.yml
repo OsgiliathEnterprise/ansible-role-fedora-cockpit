@@ -2,7 +2,76 @@
 # Defaults for tcharl.fedora_cockpit.
 
 # Host packages installed by tasks/prerequisites.yml.
-role_prerequisite_packages: []
+role_prerequisite_packages:
+  - cockpit
+  - python3-cryptography
 
 # Pip modules installed by tasks/prerequisites.yml.
 role_prerequisite_pip_modules: []
+
+# Public endpoint hostname (what browsers and the reverse proxy address). The
+# enrolled machine hostname defaults to this host's FQDN.
+cockpit_public_hostname: ""
+cockpit_enrolled_hostname: "{{ ansible_facts['fqdn'] }}"
+
+# Inventory group of the FreeIPA server(s).
+cockpit_idm_group: ipaservers
+
+# FreeIPA domain (realm) this host is enrolled in; matches
+# tcharl.ansible_securehost's company_domain.
+cockpit_idm_domain: "{{ company_domain | default('osgiliath.test') }}"
+
+# FreeIPA admin password used for enrollment only; the unattended renewal
+# authenticates with the service keytab and never uses it.
+company_realm_password: ""
+
+# Service principals. The enrolled one is bound to a realm machine; the
+# public one exists because ipacert validates every DNS SAN against an
+# existing service principal, and the public hostname is not a realm machine
+# (hence skip_host_check / force on its creation).
+cockpit_service_principal: "HTTPS/{{ cockpit_enrolled_hostname }}"
+cockpit_public_service_principal: "HTTPS/{{ cockpit_public_hostname }}"
+
+# Issuing CA: a dedicated lightweight CA this role creates, named after the
+# realm (the realm's default CA is named 'ipa' with subject
+# CN=Certificate Authority, whose name lands nowhere in an issued leaf's
+# issuer DN — the gate and asserts need it there). FreeIPA's built-in
+# service-certificate profile is used for both issuance and renewal.
+cockpit_idm_ca_name: "{{ cockpit_idm_domain | upper }}"
+cockpit_idm_certificate_profile: caIPAserviceCert
+
+# TLS material, all on the Cockpit host. The private key never leaves it;
+# only the CSR goes to the CA. The combined file sorts after the package's
+# 0-self-signed.cert, so cockpit-ws serves it.
+cockpit_certificate_directory: /etc/cockpit/ws-certs.d
+cockpit_certificate_file: "{{ cockpit_certificate_directory }}/50-ansible-idm.cert"
+cockpit_leaf_file: "{{ cockpit_certificate_directory }}/50-ansible-idm.leaf"
+cockpit_private_key_file: "{{ cockpit_certificate_directory }}/50-ansible-idm.key"
+cockpit_csr_file: "{{ cockpit_certificate_directory }}/50-ansible-idm.csr"
+
+# Certificate of the dedicated issuing CA (PEM), exported from IdM at
+# converge and persisted on the Cockpit host: the chain half of the combined
+# file, re-used by the renewal script to rebuild the same served chain. The
+# realm root that signed it stays in each client's trust store, so clients
+# verify leaf -> this CA -> root.
+cockpit_idm_ca_cert_file: /etc/cockpit/ipa-ca.crt
+# Staging path on the IPA master where `ipa ca-show --certificate-out` writes
+# the export before it is shuttled to the Cockpit host.
+cockpit_idm_ca_cert_staging_path: "/tmp/{{ cockpit_enrolled_hostname }}-ca-cert.pem"
+
+# Keytab for the HTTPS service principal, installed on the Cockpit host so
+# the renewal timer can authenticate without an admin password.
+cockpit_service_keytab_path: /etc/cockpit/https.keytab
+# Staging path on the IPA master where kadmin.local writes the export.
+cockpit_idm_keytab_staging_path: "/tmp/{{ cockpit_enrolled_hostname }}-https.keytab"
+
+# Renew when the installed certificate has less than this much validity left.
+cockpit_cert_renewal_threshold_days: 14
+
+# systemd state directory for the renewal unit (unit-scoped ccache).
+cockpit_renewal_state_dir: /var/lib/cockpit-cert-renewal
+
+# Cockpit TCP port and the firewalld zone it is opened in (only when
+# firewalld is active on the host).
+cockpit_tcp_port: 9090
+cockpit_firewalld_zone: public

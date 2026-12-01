@@ -1,0 +1,169 @@
+---
+# Unattended renewal (design D5/D6/D7): non-rotating service keytab export
+# from the IPA master and the weekly systemd timer that renews inside the
+# expiry threshold using the machine credential only. The CA ACL that lets
+# the service request certificates is provisioned in idm-certificate.yml.
+
+# --- Service keytab (non-rotating export, existence-gated) ---
+
+- name: Certificate-renewal | stat installed service keytab
+  ansible.builtin.stat:
+    path: "{{ cockpit_service_keytab_path }}"
+  register: cockpit_keytab_stat
+  become: true
+
+- name: Certificate-renewal | remove stale staging keytab on idm
+  # ktadd appends to an existing file; a fresh export must start from none.
+  ansible.builtin.file:
+    path: "{{ cockpit_idm_keytab_staging_path }}"
+    state: absent
+  delegate_to: "{{ groups[cockpit_idm_group] | first }}"
+  become: true
+  when: not cockpit_keytab_stat.stat.exists
+
+- name: Certificate-renewal | probe KDB for a stored service key
+  # A principal created by ipaservice carries NO key until one is generated,
+  # and `ktadd -norandkey` on a keyless principal is a silent no-op (rc=0,
+  # nothing written — VM-verified). Plain `ktadd` generates a NEW key on
+  # every run (kvno increments — VM-verified), so the flag must depend on
+  # KDB state: generate once, then retrieve verbatim forever. getprinc prints
+  # a `Key: vno N` line per stored key version; keyless principals show only
+  # the policy's `MKey:` line (VM-verified). Read-only probe.
+  ansible.builtin.shell: |
+    set -o pipefail
+    kadmin.local -q "getprinc {{ cockpit_service_principal }}@{{ cockpit_idm_domain | upper }}" \
+      | grep -q "^Key: vno [1-9][0-9]*"
+  delegate_to: "{{ groups[cockpit_idm_group] | first }}"
+  become: true
+  register: cockpit_keytab_kdb_probe
+  # rc=1 is the expected "no stored key" signal (grep no match) that selects
+  # the first-time generation path below; only other non-zero rcs are real
+  # failures (e.g. kadmin.local cannot read the KDB).
+  failed_when: cockpit_keytab_kdb_probe.rc not in [0, 1]
+  changed_when: false
+  when: not cockpit_keytab_stat.stat.exists
+
+- name: Certificate-renewal | export HTTPS service keytab on idm (kadmin.local ktadd, first-time key generation)
+  # SHELL EXCEPTION (no native equivalent): community.general.ipa_getkeytab
+  # cannot perform a non-rotating export here. Its only non-rotating mode is
+  # retrieve_mode (--retrieve), but FreeIPA protects krbPrincipalKey behind a
+  # search-only ACI, so the server rejects --retrieve with "Insufficient
+  # access rights" for every requester — admin included (VM-verified in
+  # tcharl.ansible_orchestration). The module's default mode GENERATES a new
+  # key (rotates), which would invalidate any installed copy on re-export.
+  # kadmin.local binds to the local KDB: no ticket, no password in
+  # parameters. First export only: plain `ktadd` generates kvno 1 and stores
+  # it; every later export goes through the -norandkey task below so the key
+  # never rotates again.
+  # changed_when gated on ktadd's own "added to keytab" receipt (not a
+  # blanket suppression): success without writing entries would report
+  # no-change instead of hiding a silent no-op.
+  ansible.builtin.command:
+    cmd: >-
+      kadmin.local -q
+      "ktadd -k {{ cockpit_idm_keytab_staging_path }} {{ cockpit_service_principal }}@{{ cockpit_idm_domain | upper }}"
+  delegate_to: "{{ groups[cockpit_idm_group] | first }}"
+  become: true
+  register: cockpit_keytab_export
+  changed_when: "'added to keytab' in cockpit_keytab_export.stdout"
+  when: >-
+    not cockpit_keytab_stat.stat.exists
+    and cockpit_keytab_kdb_probe.rc != 0
+
+- name: Certificate-renewal | export HTTPS service keytab on idm (kadmin.local ktadd -norandkey, non-rotating re-export)
+  # Recovery path (installed keytab lost): retrieve the stored key verbatim —
+  # no rotation, kvno unchanged. Same shell exception as the first-time task.
+  ansible.builtin.command:
+    cmd: >-
+      kadmin.local -q
+      "ktadd -norandkey -k {{ cockpit_idm_keytab_staging_path }} {{ cockpit_service_principal }}@{{ cockpit_idm_domain | upper }}"
+  delegate_to: "{{ groups[cockpit_idm_group] | first }}"
+  become: true
+  register: cockpit_keytab_export
+  changed_when: "'added to keytab' in cockpit_keytab_export.stdout"
+  when: >-
+    not cockpit_keytab_stat.stat.exists
+    and cockpit_keytab_kdb_probe.rc == 0
+
+- name: Certificate-renewal | lock down idm staging keytab permissions
+  # ktadd creates the file 0644 under the default umask; the keytab holds the
+  # HTTPS service long-term key, so it must be root-only even while staged.
+  ansible.builtin.file:
+    path: "{{ cockpit_idm_keytab_staging_path }}"
+    owner: root
+    group: root
+    mode: "0600"
+  delegate_to: "{{ groups[cockpit_idm_group] | first }}"
+  become: true
+  when: not cockpit_keytab_stat.stat.exists
+
+- name: Certificate-renewal | slurp service keytab from idm
+  ansible.builtin.slurp:
+    src: "{{ cockpit_idm_keytab_staging_path }}"
+  delegate_to: "{{ groups[cockpit_idm_group] | first }}"
+  become: true
+  no_log: "{{ secure_logs | default(true) }}"
+  register: cockpit_keytab_slurp
+  when: not cockpit_keytab_stat.stat.exists
+
+- name: Certificate-renewal | install service keytab (0600 root)
+  ansible.builtin.copy:
+    content: "{{ cockpit_keytab_slurp.content | b64decode }}"
+    dest: "{{ cockpit_service_keytab_path }}"
+    owner: root
+    group: root
+    mode: "0600"
+  become: true
+  no_log: "{{ secure_logs | default(true) }}"
+  when: not cockpit_keytab_stat.stat.exists
+
+- name: Certificate-renewal | remove staging keytab from idm
+  # No credential file should linger on the master; re-export is driven by
+  # the absence of the installed copy (self-healing).
+  ansible.builtin.file:
+    path: "{{ cockpit_idm_keytab_staging_path }}"
+    state: absent
+  delegate_to: "{{ groups[cockpit_idm_group] | first }}"
+  become: true
+  when: not cockpit_keytab_stat.stat.exists
+
+# The CA ACL that authorizes the service principal's unattended renewal is
+# provisioned in tasks/idm-certificate.yml (check-then-add, scratch admin
+# ticket); only the keytab and the systemd units remain here.
+
+# --- Renewal script + systemd units (weekly timer, unit-scoped ccache) ---
+
+- name: Certificate-renewal | install renewal script
+  ansible.builtin.template:
+    src: cockpit-cert-renew.sh.j2
+    dest: /usr/local/sbin/cockpit-cert-renew.sh
+    owner: root
+    group: root
+    mode: "0755"
+  become: true
+
+- name: Certificate-renewal | install renewal service unit
+  ansible.builtin.template:
+    src: cockpit-cert-renew.service.j2
+    dest: /etc/systemd/system/cockpit-cert-renew.service
+    owner: root
+    group: root
+    mode: "0644"
+  become: true
+
+- name: Certificate-renewal | install renewal timer unit
+  ansible.builtin.template:
+    src: cockpit-cert-renew.timer.j2
+    dest: /etc/systemd/system/cockpit-cert-renew.timer
+    owner: root
+    group: root
+    mode: "0644"
+  become: true
+
+- name: Certificate-renewal | enable and start renewal timer
+  ansible.builtin.systemd:
+    name: cockpit-cert-renew.timer
+    enabled: true
+    state: started
+    daemon_reload: true
+  become: true

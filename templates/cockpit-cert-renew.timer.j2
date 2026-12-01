@@ -1,0 +1,11 @@
+[Unit]
+Description=Weekly renewal of Cockpit's IPA-issued TLS certificate
+
+[Timer]
+OnCalendar=weekly
+RandomizedDelaySec=4h
+AccuracySec=1h
+Persistent=true
+
+[Install]
+WantedBy=timers.target

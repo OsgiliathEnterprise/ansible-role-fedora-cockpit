@@ -1,0 +1,85 @@
+#!/bin/bash
+# Renew Cockpit's IPA-issued TLS certificate without admin credentials.
+# Eligibility-gated: the installed leaf is re-issued only when its remaining
+# validity drops below RENEW_THRESHOLD_DAYS, so ticks with nothing due are
+# cheap no-ops. Authenticates as the HTTPS service principal using the keytab
+# installed by the role (no password anywhere in this path), rebuilds the CSR
+# from the same private key with the same DNS SANs, requests a new leaf from
+# {{ cockpit_idm_ca_name }}, rebuilds /etc/cockpit/ws-certs.d/50-ansible-idm.cert
+# (leaf + issuing CA certificate + key) and restarts cockpit.socket.
+set -euo pipefail
+
+LOG_FILE=/var/log/cockpit-cert-renew.log
+exec >>"$LOG_FILE" 2>&1
+
+CERT_DIR="{{ cockpit_certificate_directory }}"
+COMBINED="$CERT_DIR/50-ansible-idm.cert"
+LEAF="$CERT_DIR/50-ansible-idm.leaf"
+KEY="$CERT_DIR/50-ansible-idm.key"
+CA_CERT="{{ cockpit_idm_ca_cert_file }}"
+KEYTAB="{{ cockpit_service_keytab_path }}"
+# Short principal form: both kinit and the ipa CLI resolve the default realm
+# from /etc/krb5.conf (the IPA client enrollment sets it).
+PRINCIPAL="{{ cockpit_service_principal }}"
+CA="{{ cockpit_idm_ca_name }}"
+PROFILE="{{ cockpit_idm_certificate_profile }}"
+ENROLLED="{{ cockpit_enrolled_hostname }}"
+PUBLIC="{{ cockpit_public_hostname }}"
+# Overridable via environment so eligibility can be forced for testing.
+RENEW_THRESHOLD_DAYS="${RENEW_THRESHOLD_DAYS:-{{ cockpit_cert_renewal_threshold_days }}}"
+
+log() { echo "[$(date -Is)] $*"; }
+
+# Unit-scoped ticket cache (KRB5CCNAME is set by the systemd unit to
+# FILE:{{ cockpit_renewal_state_dir }}/ccache); pre-clear so a stale/expired
+# ticket can never be reused. Derive the path from KRB5CCNAME so an operator
+# override is cleared too; fall back to the unit's path.
+CCACHE_PATH="${KRB5CCNAME:-FILE:}"
+CCACHE_PATH="${CCACHE_PATH:-{{ cockpit_renewal_state_dir }}/ccache}"
+rm -f "$CCACHE_PATH"
+
+for f in "$LEAF" "$KEY" "$CA_CERT" "$KEYTAB"; do
+  if [[ ! -r "$f" ]]; then
+    log "ERROR: required file $f is missing or unreadable; run an Ansible converge to re-enroll"
+    exit 1
+  fi
+done
+
+# eligible -> exit 0 when the installed leaf expires within the threshold.
+if openssl x509 -in "$LEAF" -noout -checkend $(( RENEW_THRESHOLD_DAYS * 86400 )); then
+  log "not eligible, skipping: $LEAF remains valid for more than ${RENEW_THRESHOLD_DAYS}d"
+  exit 0
+fi
+log "eligible: $LEAF expires within ${RENEW_THRESHOLD_DAYS}d; requesting renewal from $CA"
+
+# SHELL EXCEPTION (no native equivalent in a systemd unit): ticket
+# acquisition from the service keytab; matches the monorepo convention for
+# unattended Kerberos work.
+kinit -kt "$KEYTAB" "$PRINCIPAL"
+
+CSR="$(mktemp /tmp/cockpit-cert-renew.XXXXXX.csr)"
+NEW_LEAF="$(mktemp /tmp/cockpit-cert-renew.XXXXXX.crt)"
+trap 'rm -f "$CSR" "$NEW_LEAF"' EXIT
+
+# Same identity as the original enrollment: CN = enrolled hostname, both DNS
+# SANs, serverAuth EKU, same key.
+openssl req -new -key "$KEY" \
+  -subj "/CN=$ENROLLED" \
+  -addext "subjectAltName=DNS:$ENROLLED,DNS:$PUBLIC" \
+  -addext "keyUsage=digitalSignature,keyEncipherment" \
+  -addext "extendedKeyUsage=serverAuth" \
+  -out "$CSR"
+
+ipa cert-request --ca="$CA" --principal="$PRINCIPAL" --profile-id="$PROFILE" --certificate-out="$NEW_LEAF" "$CSR"
+
+# Rebuild the combined file cockpit-ws serves: new leaf + issuing CA
+# certificate + same key.
+COMBINED_TMP="$(mktemp /tmp/cockpit-cert-renew.XXXXXX.cert)"
+cat "$NEW_LEAF" "$CA_CERT" "$KEY" > "$COMBINED_TMP"
+install -m 0600 -o root -g root "$COMBINED_TMP" "$COMBINED"
+rm -f "$COMBINED_TMP"
+mv "$NEW_LEAF" "$LEAF"
+trap 'rm -f "$CSR"' EXIT
+
+systemctl restart cockpit.socket
+log "=== renewal complete: $COMBINED rebuilt, cockpit.socket restarted ==="

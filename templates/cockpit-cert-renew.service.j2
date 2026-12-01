@@ -1,0 +1,14 @@
+[Unit]
+Description=Renew Cockpit's IPA-issued TLS certificate (keytab-based, no admin password)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+# Unit-scoped ticket cache: kinit in the script writes here (the default
+# would be /tmp/krb5cc_0, an ambient per-UID cache). StateDirectory= creates
+# {{ cockpit_renewal_state_dir }} (root-owned) before ExecStart; the script
+# pre-clears the cache so a stale/expired ticket is never reused.
+StateDirectory={{ cockpit_renewal_state_dir | basename }}
+Environment=KRB5CCNAME=FILE:{{ cockpit_renewal_state_dir }}/ccache
+ExecStart=/usr/local/sbin/cockpit-cert-renew.sh

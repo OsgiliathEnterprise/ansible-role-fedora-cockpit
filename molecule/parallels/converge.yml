@@ -3,30 +3,14 @@
   hosts: cockpit
   become: true
   vars:
+    # The parallels provider never applies c.vm.hostname to the guest, so the
+    # fqdn-based default would enroll HTTPS/localhost.localdomain; pin the
+    # enrolled hostname to the platform name instead.
+    cockpit_enrolled_hostname: fedora-cockpit.osgiliath.test
     cockpit_public_hostname: cockpit.osgiliath.test
+    company_domain: osgiliath.test
+    company_realm_password: "123ADMin"
   tasks:
-    # Stand-in until tasks/cockpit.yml is wired in the role's main.yml
-    - name: Converge Cockpit | install and start cockpit
-      ansible.builtin.package:
-        name: cockpit
-        state: present
-
-    - name: Converge Cockpit | enable socket
-      ansible.builtin.systemd_service:
-        name: cockpit.socket
-        enabled: true
-        state: started
-
-    - name: Converge Cockpit | open firewall
-      ansible.builtin.command: firewall-cmd --permanent --add-port=9090/tcp
-      failed_when: false
-      changed_when: false
-
-    - name: Converge Cockpit | reload firewall
-      ansible.builtin.command: firewall-cmd --reload
-      failed_when: false
-      changed_when: false
-
     - name: Converge Cockpit | apply role
       ansible.builtin.include_role:
         name: tcharl.fedora_cockpit
@@ -43,5 +27,15 @@
         upstream_port: 9090
         proto: https
         gen_certs: false
+        # Upstream TLS trust (reverse-proxy-upstream-tls-trust): verify the
+        # IPA-issued Cockpit certificate against the realm root PEM that
+        # ipa-client installed at enrollment. The anchor
+        # tcharl.ansible_securehost drops in ca-trust is PKCS#7, which nginx's
+        # OpenSSL cannot load (nginx -t emerg), so it must not be used here.
+        # Present the public hostname as SNI/expected name because nginx's TLS
+        # peer is reached through the transparent socat forwarder.
+        verify_upstream_tls: true
+        proxy_ssl_trusted_certificate: /etc/ipa/ca.crt
+        upstream_hostname: cockpit.osgiliath.test
   roles:
     - role: tcharl.reverse_proxy
