@@ -71,7 +71,8 @@ cockpit_cert_renewal_threshold_days: 14
 # systemd state directory for the renewal unit (unit-scoped ccache).
 cockpit_renewal_state_dir: /var/lib/cockpit-cert-renewal
 
-# Cockpit TCP port and the firewalld zone it is opened in (only when
-# firewalld is active on the host).
-cockpit_tcp_port: 9090
+# Firewalld zone in which the role opens Cockpit's TCP port, through
+# firewalld's distro-provided `cockpit` service (9090/tcp — the port
+# cockpit.socket listens on by package default). The role includes
+# tcharl.ansible_routing, which ensures firewalld is installed and active.
 cockpit_firewalld_zone: public
