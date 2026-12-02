@@ -18,24 +18,12 @@
 - name: Converge reverse proxy
   hosts: reverse_proxy
   vars:
-    standalone_role: false
-    preferred_nic: enp0s5
-    virtual_hosts:
-      - name: cockpit.osgiliath.test
-        redirect_on_group_machine_ip: cockpit
-        nic_name: enp0s5
-        upstream_port: 9090
-        proto: https
-        gen_certs: false
-        # Upstream TLS trust (reverse-proxy-upstream-tls-trust): verify the
-        # IPA-issued Cockpit certificate against the realm root PEM that
-        # ipa-client installed at enrollment. The anchor
-        # tcharl.ansible_securehost drops in ca-trust is PKCS#7, which nginx's
-        # OpenSSL cannot load (nginx -t emerg), so it must not be used here.
-        # Present the public hostname as SNI/expected name because nginx's TLS
-        # peer is reached through the transparent socat forwarder.
-        verify_upstream_tls: true
-        proxy_ssl_trusted_certificate: /etc/ipa/ca.crt
-        upstream_hostname: cockpit.osgiliath.test
-  roles:
-    - role: tcharl.reverse_proxy
+    # The endpoint identity is consumer-provided on both sides of the proxy.
+    cockpit_public_hostname: cockpit.osgiliath.test
+    # Both VMs have two NICs up; the pin keeps the upstream address stable
+    # across reprovisions (the role's empty default falls back to default_ipv4).
+    cockpit_proxy_upstream_nic: enp0s5
+  tasks:
+    - name: Converge reverse proxy | apply role
+      ansible.builtin.include_role:
+        name: tcharl.fedora_cockpit

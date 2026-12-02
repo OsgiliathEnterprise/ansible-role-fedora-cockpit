@@ -2,3 +2,4 @@
 # Role dependencies for tcharl.fedora_cockpit (standalone delivery: all roles, including local tcharl.* ones).
 roles:
   - name: tcharl.ansible_routing
+  - name: tcharl.reverse_proxy

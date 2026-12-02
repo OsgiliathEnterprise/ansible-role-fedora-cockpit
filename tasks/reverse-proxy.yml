@@ -1,0 +1,16 @@
+---
+# Proxy face of the endpoint contract: the vhost exposing the public
+# hostname, built from the role defaults (the TLS-trust and SNI why-comments
+# live next to the values in defaults/main.yml). tcharl.reverse_proxy
+# self-gates its vhost tasks on reverse_proxy_group, so this include no-ops
+# off the proxy host. standalone_role is hardcoded false: cockpit always
+# consumes reverse_proxy as a dependency; its stack provisioning is
+# environment prep (prepare), not part of this role.
+- name: Reverse proxy | apply endpoint vhost
+  ansible.builtin.include_role:
+    name: tcharl.reverse_proxy
+  vars:
+    standalone_role: false
+    # Merge the per-scenario NIC pin into each vhost entry only when set;
+    # empty falls through to reverse_proxy's default_ipv4 fallback.
+    virtual_hosts: "{{ cockpit_proxy_virtual_hosts | map('combine', {'nic_name': cockpit_proxy_upstream_nic} if cockpit_proxy_upstream_nic else {}) | list }}"

@@ -76,3 +76,34 @@ cockpit_renewal_state_dir: /var/lib/cockpit-cert-renewal
 # cockpit.socket listens on by package default). The role includes
 # tcharl.ansible_routing, which ensures firewalld is installed and active.
 cockpit_firewalld_zone: public
+
+# Reverse-proxy endpoint (tasks/reverse-proxy.yml): the vhost that exposes
+# the public hostname. nic_name is deliberately absent from this spec; it is
+# merged in at include time from cockpit_proxy_upstream_nic when set, and
+# reverse_proxy otherwise falls back to the upstream machine's default_ipv4.
+cockpit_proxy_virtual_hosts:
+  - name: "{{ cockpit_public_hostname }}"
+    redirect_on_group_machine_ip: "{{ cockpit_proxy_upstream_group }}"
+    # 9090/tcp — the port cockpit.socket listens on by package default; the
+    # same constant firewalld's distro-provided `cockpit` service pins.
+    upstream_port: 9090
+    proto: https
+    # The IdM-issued certificate is the endpoint's only certificate.
+    gen_certs: false
+    # Upstream TLS trust (reverse-proxy-upstream-tls-trust): verify the
+    # IPA-issued Cockpit certificate against the realm root PEM that
+    # ipa-client installed at enrollment. The anchor
+    # tcharl.ansible_securehost drops in ca-trust is PKCS#7, which nginx's
+    # OpenSSL cannot load (nginx -t emerg), so it must not be used here.
+    verify_upstream_tls: true
+    proxy_ssl_trusted_certificate: /etc/ipa/ca.crt
+    # Present the public hostname as SNI/expected name because nginx's TLS
+    # peer is reached through the transparent socat forwarder, whose
+    # container IP can never match a certificate SAN.
+    upstream_hostname: "{{ cockpit_public_hostname }}"
+
+# Inventory group of the cockpit host(s) serving the vhost upstream; also the cockpit-host discriminator in tasks/main.yml.
+cockpit_proxy_upstream_group: cockpit
+
+# NIC pin on the upstream machine; empty -> reverse_proxy's default_ipv4 fallback (molecule pins it per scenario).
+cockpit_proxy_upstream_nic: ""

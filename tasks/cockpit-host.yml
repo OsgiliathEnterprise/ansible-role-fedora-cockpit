@@ -1,0 +1,20 @@
+---
+# Role tasks: prerequisites -> requirements -> role-specific tasks -> asserts.
+
+- name: Prerequisites
+  ansible.builtin.import_tasks: prerequisites.yml
+
+- name: Requirements
+  ansible.builtin.import_tasks: requirements.yml
+
+- name: Cockpit endpoint
+  ansible.builtin.import_tasks: cockpit.yml
+
+- name: IdM certificate
+  ansible.builtin.import_tasks: idm-certificate.yml
+
+- name: Certificate renewal
+  ansible.builtin.import_tasks: certificate-renewal.yml
+
+- name: Asserts
+  ansible.builtin.import_tasks: asserts.yml

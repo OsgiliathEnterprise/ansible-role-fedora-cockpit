@@ -12,14 +12,12 @@
 - name: Converge reverse proxy
   hosts: reverse_proxy
   vars:
-    standalone_role: false
-    preferred_nic: ens5
-    virtual_hosts:
-      - name: cockpit.osgiliath.test
-        redirect_on_group_machine_ip: cockpit
-        nic_name: ens5
-        upstream_port: 9090
-        proto: https
-        gen_certs: false
-  roles:
-    - role: tcharl.reverse_proxy
+    # The endpoint identity is consumer-provided on both sides of the proxy.
+    cockpit_public_hostname: cockpit.osgiliath.test
+    # Both VMs have two NICs up; the pin keeps the upstream address stable
+    # across reprovisions (the role's empty default falls back to default_ipv4).
+    cockpit_proxy_upstream_nic: ens5
+  tasks:
+    - name: Converge reverse proxy | apply role
+      ansible.builtin.include_role:
+        name: tcharl.fedora_cockpit
