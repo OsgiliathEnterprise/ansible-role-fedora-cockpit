@@ -34,7 +34,7 @@ install:
   - sudo chmod o+rwx /var/run/libvirt/libvirt-sock
 
 script:
-  - mv ../fedora_cockpit ../tcharl.fedora_cockpit
+  - mv ../ansible-role-fedora-cockpit ../tcharl.fedora_cockpit
   - travis_wait 50 uv tool run --python 3.13 --with tox tox -e test-exec -- --scenario-name kvm
 branches:
   only:
