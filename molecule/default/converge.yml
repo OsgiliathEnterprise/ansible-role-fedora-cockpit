@@ -1,16 +1,11 @@
 ---
-- name: Converge Cockpit
-  hosts: cockpit
+# One play, one include: the role dispatches per host type internally
+# (tasks/main.yml gates the cockpit-host work on the upstream group and
+# self-gates the reverse-proxy side inside tcharl.reverse_proxy), so both
+# endpoint hosts consume the same entry point.
+- name: Converge cockpit endpoint
+  hosts: cockpit,reverse_proxy
   become: true
-  vars:
-    cockpit_public_hostname: cockpit.osgiliath.test
-  tasks:
-    - name: Converge Cockpit | apply role
-      ansible.builtin.include_role:
-        name: tcharl.fedora_cockpit
-
-- name: Converge reverse proxy
-  hosts: reverse_proxy
   vars:
     # The endpoint identity is consumer-provided on both sides of the proxy.
     cockpit_public_hostname: cockpit.osgiliath.test
@@ -18,6 +13,6 @@
     # across reprovisions (the role's empty default falls back to default_ipv4).
     cockpit_proxy_upstream_nic: ens5
   tasks:
-    - name: Converge reverse proxy | apply role
+    - name: Converge | apply role
       ansible.builtin.include_role:
         name: tcharl.fedora_cockpit
