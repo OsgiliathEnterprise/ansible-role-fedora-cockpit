@@ -14,8 +14,6 @@ role_prerequisite_pip_modules: []
 cockpit_public_hostname: ""
 cockpit_enrolled_hostname: "{{ ansible_facts['fqdn'] }}"
 
-# Inventory group of the FreeIPA server(s).
-cockpit_idm_group: ipaservers
 
 # FreeIPA domain (realm) this host is enrolled in; matches
 # tcharl.ansible_securehost's company_domain.
