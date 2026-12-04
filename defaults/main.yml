@@ -105,5 +105,5 @@ cockpit_proxy_virtual_hosts:
 # Inventory group of the cockpit host(s) serving the vhost upstream; also the cockpit-host discriminator in tasks/main.yml.
 cockpit_proxy_upstream_group: cockpit
 
-# NIC pin on the upstream machine; empty -> reverse_proxy's default_ipv4 fallback (molecule pins it per scenario).
+# Optional NIC override on the upstream machine; when empty, the upstream address is inferred from that host's default-route interface (reverse_proxy's default_ipv4 fallback).
 cockpit_proxy_upstream_nic: ""

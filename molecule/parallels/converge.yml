@@ -2,7 +2,9 @@
 # One play, one include: the role dispatches per host type internally
 # (tasks/main.yml gates the cockpit-host work on the upstream group and
 # self-gates the reverse-proxy side inside tcharl.reverse_proxy), so both
-# endpoint hosts consume the same entry point.
+# endpoint hosts consume the same entry point. The upstream address is
+# inferred from the cockpit host's default-route interface; pin
+# cockpit_proxy_upstream_nic only if that is not the desired path.
 - name: Converge cockpit endpoint
   hosts: cockpit,reverse_proxy
   become: true
@@ -15,9 +17,6 @@
     cockpit_public_hostname: cockpit.osgiliath.test
     company_domain: osgiliath.test
     company_realm_password: "123ADMin"
-    # Both VMs have two NICs up; the pin keeps the upstream address stable
-    # across reprovisions (the role's empty default falls back to default_ipv4).
-    cockpit_proxy_upstream_nic: enp0s5
   tasks:
     - name: Converge | apply role
       ansible.builtin.include_role:
