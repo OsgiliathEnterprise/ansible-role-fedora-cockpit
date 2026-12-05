@@ -28,6 +28,7 @@ platforms:
       driver: "kvm"
       cpus: 2
       memory: 2048
+      qemu_use_session: false
     interfaces:
       - type: dhcp
         auto_config: true
@@ -42,9 +43,10 @@ platforms:
       cpus: 2
       memory: 2048
     interfaces:
-      - type: dhcp
-        auto_config: true
+      - auto_config: true
         network_name: private_network
+        type: dhcp
+#        ip: "192.168.50.4"
     groups:
       - cockpit
   - name: reverse-proxy.osgiliath.test
@@ -54,10 +56,12 @@ platforms:
       driver: "kvm"
       cpus: 2
       memory: 2048
+      qemu_use_session: false
     interfaces:
-      - type: dhcp
-        auto_config: true
+      - auto_config: true
         network_name: private_network
+        type: dhcp
+    #        ip: "192.168.50.5"
     groups:
       - reverse_proxy
 provisioner:
