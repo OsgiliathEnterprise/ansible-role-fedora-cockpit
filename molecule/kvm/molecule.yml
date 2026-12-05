@@ -23,7 +23,7 @@ driver:
 platforms:
   - name: freeipa-server.osgiliath.test
     box: ${TESTBOX:-fedora-cloud-44-libvirt}
-    box_url: ${TESTBOX_URL:-https://download.fedoraproject.org/pub/fedora/linux/releases/44/Cloud/x86_64/images/Fedora-Cloud-Base-Vagrant-libvirt-44-1.7.x86_64.vagrant.virtualbox.box}
+    box_url: ${TESTBOX_URL:-https://download.fedoraproject.org/pub/fedora/linux/releases/44/Cloud/x86_64/images/Fedora-Cloud-Base-Vagrant-libvirt-44-1.7.x86_64.vagrant.libvirt.box}
     provider_options:
       driver: "kvm"
       cpus: 2
@@ -37,7 +37,7 @@ platforms:
       - ipaservers
   - name: fedora-cockpit.osgiliath.test
     box: ${TESTBOX:-fedora-cloud-44-libvirt}
-    box_url: ${TESTBOX_URL:-https://download.fedoraproject.org/pub/fedora/linux/releases/44/Cloud/x86_64/images/Fedora-Cloud-Base-Vagrant-libvirt-44-1.7.x86_64.vagrant.virtualbox.box}
+    box_url: ${TESTBOX_URL:-https://download.fedoraproject.org/pub/fedora/linux/releases/44/Cloud/x86_64/images/Fedora-Cloud-Base-Vagrant-libvirt-44-1.7.x86_64.vagrant.libvirt.box}
     provider_options:
       driver: "kvm"
       cpus: 2
@@ -51,7 +51,7 @@ platforms:
       - cockpit
   - name: reverse-proxy.osgiliath.test
     box: ${TESTBOX:-fedora-cloud-44-libvirt}
-    box_url: ${TESTBOX_URL:-https://download.fedoraproject.org/pub/fedora/linux/releases/44/Cloud/x86_64/images/Fedora-Cloud-Base-Vagrant-libvirt-44-1.7.x86_64.vagrant.virtualbox.box}
+    box_url: ${TESTBOX_URL:-https://download.fedoraproject.org/pub/fedora/linux/releases/44/Cloud/x86_64/images/Fedora-Cloud-Base-Vagrant-libvirt-44-1.7.x86_64.vagrant.libvirt.box}
     provider_options:
       driver: "kvm"
       cpus: 2
