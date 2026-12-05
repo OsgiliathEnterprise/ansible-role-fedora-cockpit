@@ -7,8 +7,8 @@
     secure_logs: false
     skip_hostname_assert: true
     skip_nameserver_assert: true
-    preferred_nic: enp0s5
-    idm_preferred_nic: enp0s5
+    preferred_nic: ens6
+    idm_preferred_nic: ens6
     company_domain: osgiliath.test
     company_realm_password: "123ADMin"
     company_ad_password: "123ADmPass"
@@ -46,8 +46,8 @@
     secure_logs: false
     skip_hostname_assert: true
     skip_nameserver_assert: true
-    preferred_nic: enp0s5
-    idm_preferred_nic: enp0s5
+    preferred_nic: ens6
+    idm_preferred_nic: ens6
     company_domain: osgiliath.test
     company_realm_password: "123ADMin"
     company_ad_password: "123ADmPass"
@@ -79,8 +79,8 @@
     secure_logs: false
     skip_hostname_assert: true
     skip_nameserver_assert: true
-    preferred_nic: enp0s5
-    idm_preferred_nic: enp0s5
+    preferred_nic: ens6
+    idm_preferred_nic: ens6
     company_domain: osgiliath.test
     company_realm_password: "123ADMin"
     company_ad_password: "123ADmPass"
