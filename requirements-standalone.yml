@@ -1,6 +1,7 @@
 ---
 # Role dependencies for tcharl.fedora_cockpit (standalone delivery: all roles, including local tcharl.* ones).
 roles:
+  - name: geerlingguy.ntp
   - name: robertdebock.epel
   - name: robertdebock.fail2ban
   - name: geerlingguy.docker
