@@ -3,3 +3,13 @@
 roles:
   - name: tcharl.ansible_routing
   - name: tcharl.reverse_proxy
+  - name: tcharl.freeipa_server
+  - name: tcharl.ansible_securehost
+  - name: tcharl.ansible_nameserver
+  - name: tcharl.reverse_proxy
+  - name: geerlingguy.docker
+  - name: mrlesmithjr.manage_lvm
+  - name: tcharl.ansible_volumes
+  - name: tcharl.ansible_containerization
+  - name: tcharl.ansible_routing
+
