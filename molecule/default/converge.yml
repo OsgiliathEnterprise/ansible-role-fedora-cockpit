@@ -11,6 +11,17 @@
   vars:
     # The endpoint identity is consumer-provided on both sides of the proxy.
     cockpit_public_hostname: cockpit.osgiliath.test
+    # Must match prepare.yml's realm password: the role authenticates to the
+    # KDC with it (tasks/idm-certificate.yml krb_ticket + ipacert). The
+    # defaults/main.yml fallback is "", which kinit rejects with
+    # "Pre-authentication failed: Invalid argument".
+    company_domain: osgiliath.test
+    company_realm_password: "123ADMin"
+    # Prepare's play vars do not carry into this play: the role's realm
+    # credentials must be restated here or they fall back to the empty
+    # defaults and the krb_ticket kinit fails preauth.
+    company_domain: osgiliath.test
+    company_realm_password: "123ADMin"
   tasks:
     - name: Converge | apply role
       ansible.builtin.include_role:
