@@ -17,4 +17,3 @@ roles:
   - name: tcharl.ansible_volumes
   - name: tcharl.ansible_containerization
   - name: tcharl.ansible_routing
-
