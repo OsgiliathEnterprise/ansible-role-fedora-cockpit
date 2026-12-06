@@ -291,6 +291,13 @@
   become: true
   no_log: "{{ secure_logs | default(true) }}"
   when: cockpit_certificate_needs_issuance
+  # The freeipa.ansible_freeipa.ipacert module parses certificate timestamps
+  # with time.strptime("%a %b %d ...") — locale-sensitive. The module runs on
+  # the target host, so on a non-English host (e.g. LANG=fr_FR.UTF-8) English
+  # day/month names fail to match and issuance dies with "time data ... does
+  # not match format". Pin the module environment to C.
+  environment:
+    LC_ALL: C
 
 # --- Assemble the combined PEM (shuttled bytes: slurp + copy, exempt from
 # template rendering — binary-safe concatenation of three PEM files). Runs on

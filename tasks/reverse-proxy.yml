@@ -6,11 +6,41 @@
 # off the proxy host. standalone_role is hardcoded false: cockpit always
 # consumes reverse_proxy as a dependency; its stack provisioning is
 # environment prep (prepare), not part of this role.
+#
+# The vhost set handed downstream is the caller's (inventory) virtual_hosts
+# UNIONed with the role's entries, role entries last. Passing only the role
+# list was the defect: tcharl.reverse_proxy derives the nginx-proxy
+# container's volumes and environment (DEFAULT_HOST, DHPARAM_GENERATION)
+# from exactly the list it receives, so the cockpit play recreated the
+# container stripped of every sibling endpoint's mounts (production's idm
+# /etc/ipa trust mount). The composition cannot live in the include's vars
+# block: a virtual_hosts definition referencing virtual_hosts resolves
+# against the included-role scope and shadows itself (design D1).
+- name: Reverse proxy | report caller entries superseded by the role
+  ansible.builtin.debug:
+    msg: >-
+      Superseding caller virtual_hosts entries for the cockpit endpoint:
+      {{ caller_superseded | map(attribute='name') | join(', ') }}.
+      The role owns this endpoint definition; delete the stale entries
+      from the inventory.
+  vars:
+    caller_superseded: "{{ virtual_hosts | default([]) | selectattr('name', 'in', cockpit_proxy_virtual_hosts | map(attribute='name') | list) | list }}"
+  when: caller_superseded | length > 0
+
+- name: Reverse proxy | compose effective vhost set
+  ansible.builtin.set_fact:
+    # rejectattr drops caller entries the role supersedes (role wins on name
+    # collision, design D2); the combines keep the NIC pin and the opt-in
+    # default_host/gen_certs overrides scoped to role entries only (designs
+    # D3, D5, D7) — flags false leave the entry byte-identical to standalone
+    # behavior (gen_certs overrides the defaults' false, never the reverse).
+    # Caller entries require `name` per the reverse_proxy vhost contract (it
+    # keys the vhost.d file), no guard.
+    cockpit_effective_virtual_hosts: "{{ (virtual_hosts | default([]) | rejectattr('name', 'in', cockpit_proxy_virtual_hosts | map(attribute='name') | list) | list) + (cockpit_proxy_virtual_hosts | map('combine', {'nic_name': cockpit_proxy_upstream_nic} if cockpit_proxy_upstream_nic else {}, {'default_host': true} if cockpit_proxy_vhost_default_host else {}, {'gen_certs': true} if cockpit_proxy_vhost_gen_certs else {}) | list) }}"
+
 - name: Reverse proxy | apply endpoint vhost
   ansible.builtin.include_role:
     name: tcharl.reverse_proxy
   vars:
     standalone_role: false
-    # Merge the per-scenario NIC pin into each vhost entry only when set;
-    # empty falls through to reverse_proxy's default_ipv4 fallback.
-    virtual_hosts: "{{ cockpit_proxy_virtual_hosts | map('combine', {'nic_name': cockpit_proxy_upstream_nic} if cockpit_proxy_upstream_nic else {}) | list }}"
+    virtual_hosts: "{{ cockpit_effective_virtual_hosts }}"

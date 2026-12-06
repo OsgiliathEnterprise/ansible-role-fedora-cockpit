@@ -99,9 +99,39 @@ cockpit_proxy_virtual_hosts:
     # peer is reached through the transparent socat forwarder, whose
     # container IP can never match a certificate SAN.
     upstream_hostname: "{{ cockpit_public_hostname }}"
+    # The web console's /cockpit/socket is a websocket on this endpoint:
+    # without the upgrade pair the console (shell, metrics) cannot connect,
+    # and buffering/gzip stall the event stream. The location template
+    # injects headers only from this key, so they are contract-intrinsic —
+    # they were load-bearing in the manual production entry the role
+    # replaces (design D6).
+    additional_nginx_headers:
+      - "proxy_http_version 1.1"
+      - "proxy_buffering off"
+      - "proxy_set_header Upgrade $http_upgrade"
+      - 'proxy_set_header Connection "upgrade"'
+      - "gzip off"
 
 # Inventory group of the cockpit host(s) serving the vhost upstream; also the cockpit-host discriminator in tasks/main.yml.
 cockpit_proxy_upstream_group: cockpit
 
 # Optional NIC override on the upstream machine; when empty, the upstream address is inferred from that host's default-route interface (reverse_proxy's default_ipv4 fallback).
 cockpit_proxy_upstream_nic: ""
+
+# Opt-in: carry default_host: true on the contract entry above so the cockpit
+# endpoint receives unmatched Host: requests (nginx-proxy DEFAULT_HOST).
+# Default false — a cockpit endpoint is not a sensible catch-all, and the
+# role's own coverage asserts unmatched hosts never leak to cockpit. Set true
+# only where the deployment historically relied on cockpit as the proxy
+# default host; caller-declared default hosts still win (they merge first,
+# reverse_proxy's env picks the first default_host entry).
+cockpit_proxy_vhost_default_host: false
+
+# Opt-in: override the contract entry's gen_certs to true so the deployment's
+# acme companion keeps managing the vhost's browser-facing certificate
+# (LETSENCRYPT_HOST on the socat container; the companion itself is gated
+# on any vhost requesting it). Default false — the IdM-issued certificate is
+# the endpoint's *upstream* cert; browser-facing cert management is
+# environment-specific. The true branch is deliberately untested in molecule:
+# it would make real ACME calls to Let's Encrypt from CI (design D7).
+cockpit_proxy_vhost_gen_certs: false
