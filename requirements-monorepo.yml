@@ -2,7 +2,17 @@
 # Role dependencies for tcharl.fedora_cockpit (monorepo delivery: external roles only; local roles resolve from the monorepo).
 roles:
   - name: geerlingguy.ntp
+    src: git+https://github.com/geerlingguy/ansible-role-ntp.git
+    version: 4.0.1
   - name: robertdebock.epel
+    src: git+https://github.com/robertdebock/ansible-role-epel.git
+    version: 4.6.0
   - name: robertdebock.fail2ban
+    src: git+https://github.com/robertdebock/ansible-role-fail2ban.git
+    version: 5.6.0
   - name: geerlingguy.docker
+    src: git+https://github.com/geerlingguy/ansible-role-docker.git
+    version: 8.0.1
   - name: mrlesmithjr.manage_lvm
+    src: git+https://github.com/mrlesmithjr/ansible-manage-lvm.git
+    version: v0.2.14
