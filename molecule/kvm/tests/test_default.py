@@ -1,5 +1,9 @@
 """Cockpit behind the reverse proxy, with an IdM-issued certificate."""
+import os
 import pytest
+
+DOMAIN = os.environ.get("MOLECULE_DOMAIN", "cockpit.test")
+REALM = DOMAIN.upper()
 
 
 def _groups(host):
@@ -32,9 +36,9 @@ def test_cockpit_cert_issued_by_idm_ca_with_both_sans(host):
         "openssl s_client -connect localhost:9090 </dev/null 2>/dev/null"
         " | openssl x509 -noout -issuer -ext subjectAltName"
     )
-    assert "OSGILIATH.TEST" in cmd.stdout
-    assert "DNS:fedora-cockpit.osgiliath.test" in cmd.stdout
-    assert "DNS:cockpit.osgiliath.test" in cmd.stdout
+    assert f"{REALM}" in cmd.stdout
+    assert f"DNS:fedora-cockpit.{DOMAIN}" in cmd.stdout
+    assert f"DNS:cockpit.{DOMAIN}" in cmd.stdout
 
 
 def test_cockpit_served_chain_verifies_against_realm_root(host):
@@ -85,7 +89,7 @@ def test_cockpit_service_keytab_installed(host):
         stdout = host.run(
             "klist -kt /etc/cockpit/https.keytab"
         ).stdout
-    assert "HTTPS/fedora-cockpit.osgiliath.test@OSGILIATH.TEST" in stdout
+    assert f"HTTPS/fedora-cockpit.{DOMAIN}@{REALM}" in stdout
 
 
 def test_cockpit_renewal_timer_active(host):
@@ -154,7 +158,7 @@ def test_proxy_forwards_to_cockpit(host):
     cmd = host.run(
         "for i in $(seq 1 20); do "
         "c=$(curl -s -L -o /tmp/body -w '%{http_code}' "
-        "-H 'Host: cockpit.osgiliath.test' http://127.0.0.1/); "
+        f"-H 'Host: cockpit.{DOMAIN}' http://127.0.0.1/); "
         "[ \"$c\" = 200 ] && break; sleep 3; done; echo $c;"
         " grep -ci cockpit /tmp/body"
     )
@@ -167,7 +171,7 @@ def test_proxy_unknown_host_is_not_cockpit(host):
     _only(host, "reverse_proxy")
     cmd = host.run(
         "curl -s -o /tmp/other -w '%{http_code}'"
-        " -H 'Host: unknown.osgiliath.test' http://127.0.0.1/;"
+        f" -H 'Host: unknown.{DOMAIN}' http://127.0.0.1/;"
         " echo; grep -ci cockpit /tmp/other"
     )
     assert cmd.stdout.split()[-1] == "0"

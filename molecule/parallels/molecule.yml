@@ -22,7 +22,7 @@ driver:
   provider:
     name: parallels
 platforms:
-  - name: freeipa-server.osgiliath.test
+  - name: freeipa-server.${MOLECULE_DOMAIN:-cockpit.test}
     box: ${TESTBOX:-bento/fedora-43}
     provider_options:
       cpus: 2
@@ -33,7 +33,7 @@ platforms:
         network_name: private_network
     groups:
       - ipaservers
-  - name: fedora-cockpit.osgiliath.test
+  - name: fedora-cockpit.${MOLECULE_DOMAIN:-cockpit.test}
     box: ${TESTBOX:-bento/fedora-43}
     provider_options:
       cpus: 2
@@ -44,7 +44,7 @@ platforms:
         network_name: private_network
     groups:
       - cockpit
-  - name: reverse-proxy.osgiliath.test
+  - name: reverse-proxy.${MOLECULE_DOMAIN:-cockpit.test}
     box: ${TESTBOX:-bento/fedora-43}
     provider_options:
       cpus: 2

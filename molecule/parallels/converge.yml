@@ -12,10 +12,10 @@
     # The parallels provider never applies c.vm.hostname to the guest, so the
     # fqdn-based default would enroll HTTPS/localhost.localdomain; pin the
     # enrolled hostname to the platform name instead.
-    cockpit_enrolled_hostname: fedora-cockpit.osgiliath.test
+    cockpit_enrolled_hostname: "fedora-cockpit.{{ company_domain }}"
     # The endpoint identity is consumer-provided on both sides of the proxy.
-    cockpit_public_hostname: cockpit.osgiliath.test
-    company_domain: osgiliath.test
+    cockpit_public_hostname: "cockpit.{{ company_domain }}"
+    company_domain: "{{ lookup('env', 'MOLECULE_DOMAIN') | default('cockpit.test', true) }}"
     company_realm_password: "123ADMin"
     # Coexistence fixture (specs cockpit-endpoint, design D4): a caller-
     # declared vhost the role must merge instead of replace. Its custom
@@ -24,7 +24,7 @@
     # tcharl.reverse_proxy again. Inert: no live upstream (the direct
     # proxy_pass just 502s).
     virtual_hosts:
-      - name: foreign.osgiliath.test
+      - name: "foreign.{{ company_domain }}"
         upstream: 127.0.0.1:81
         proto: http
         container: false
@@ -35,7 +35,7 @@
       # with a stale plain-http definition. The merge must supersede it:
       # the debug task reports it, its volume never mounts, and the
       # rendered location carries the role's verified-TLS contract.
-      - name: cockpit.osgiliath.test
+      - name: "cockpit.{{ company_domain }}"
         upstream: 127.0.0.1:82
         proto: http
         container: false
@@ -43,7 +43,7 @@
           - /etc/hosts:/mnt/collision-fixture:ro
     # D5: exercise the opt-in default_host combine in the gate. The caller
     # fixture above declares default_host and merges first, so the nginx-
-    # proxy DEFAULT_HOST stays foreign.osgiliath.test —
+    # proxy DEFAULT_HOST stays foreign.<domain> —
     # test_default_host_env_still_foreign doubles as the precedence guard.
     cockpit_proxy_vhost_default_host: true
   tasks:

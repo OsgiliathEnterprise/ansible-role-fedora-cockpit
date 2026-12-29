@@ -9,7 +9,7 @@
     skip_nameserver_assert: true
     preferred_nic: ens6
     idm_preferred_nic: ens6
-    company_domain: osgiliath.test
+    company_domain: "{{ lookup('env', 'MOLECULE_DOMAIN') | default('cockpit.test', true) }}"
     company_realm_password: "123ADMin"
     company_ad_password: "123ADmPass"
   tasks:
@@ -30,7 +30,7 @@
 # The parallels provider never applies c.vm.hostname to the guest, so the
 # live hostname stays localhost.localdomain and tcharl.ansible_securehost's
 # in-domain fallback would enroll both clients under the same name
-# (client.osgiliath.test). Each client therefore gets its own play that
+# (client.<domain>). Each client therefore gets its own play that
 # passes its platform name explicitly: securehost joins under it
 # (ipaclient_hostname), sets it on the guest, creates the IPA host entry;
 # tcharl.ansible_nameserver uses it for the A/PTR records. idm_client_group
@@ -48,10 +48,10 @@
     skip_nameserver_assert: true
     preferred_nic: ens6
     idm_preferred_nic: ens6
-    company_domain: osgiliath.test
+    company_domain: "{{ lookup('env', 'MOLECULE_DOMAIN') | default('cockpit.test', true) }}"
     company_realm_password: "123ADMin"
     company_ad_password: "123ADmPass"
-    hostname: fedora-cockpit.osgiliath.test
+    hostname: "fedora-cockpit.{{ company_domain }}"
   tasks:
     - name: Prepare Cockpit host | install Ansible dependencies
       ansible.builtin.raw: dnf install -y python3 python3-libdnf5
@@ -81,10 +81,10 @@
     skip_nameserver_assert: true
     preferred_nic: ens6
     idm_preferred_nic: ens6
-    company_domain: osgiliath.test
+    company_domain: "{{ lookup('env', 'MOLECULE_DOMAIN') | default('cockpit.test', true) }}"
     company_realm_password: "123ADMin"
     company_ad_password: "123ADmPass"
-    hostname: reverse-proxy.osgiliath.test
+    hostname: "reverse-proxy.{{ company_domain }}"
   tasks:
     - name: Prepare reverse-proxy host | install Ansible dependencies
       ansible.builtin.raw: dnf install -y python3 python3-libdnf5

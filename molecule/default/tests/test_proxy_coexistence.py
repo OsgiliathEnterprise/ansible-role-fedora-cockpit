@@ -1,15 +1,18 @@
 """Additive vhost composition (specs cockpit-endpoint, design D4).
 
 The converge declares two caller vhosts beside the role's cockpit
-endpoint: `foreign.osgiliath.test` (custom volume + default_host) and a
+endpoint: `foreign.<domain>` (custom volume + default_host) and a
 stale entry colliding with cockpit_public_hostname. If the role ever
 hands tcharl.reverse_proxy only its own vhost list again, the
 nginx-proxy container is recreated without the foreign mount and
 DEFAULT_HOST, and the collision entry's volume reappears.
 """
+import os
 import json
 
 import pytest
+
+DOMAIN = os.environ.get("MOLECULE_DOMAIN", "cockpit.test")
 
 
 def _only(host, group):
@@ -46,7 +49,7 @@ def test_default_host_env_still_foreign(host):
     # DEFAULT_HOST is derived from the same list: it must still name the
     # caller's vhost, proving the full set reached nginx-proxy.yml.
     env = _inspect_nginx_proxy(host)["Config"]["Env"]
-    assert "DEFAULT_HOST=foreign.osgiliath.test" in env
+    assert f"DEFAULT_HOST=foreign.{DOMAIN}" in env
 
 
 def test_collision_entry_volume_never_mounted(host):
@@ -60,10 +63,10 @@ def test_foreign_and_cockpit_vhost_files_coexist(host):
     _only(host, "reverse_proxy")
     vhosts = _vhosts_dir(host)
     for name in (
-        "foreign.osgiliath.test",
-        "foreign.osgiliath.test_location",
-        "cockpit.osgiliath.test",
-        "cockpit.osgiliath.test_location",
+        f"foreign.{DOMAIN}",
+        f"foreign.{DOMAIN}_location",
+        f"cockpit.{DOMAIN}",
+        f"cockpit.{DOMAIN}_location",
     ):
         assert host.file(vhosts + "/" + name).exists
 
@@ -74,10 +77,10 @@ def test_cockpit_location_carries_role_contract(host):
     # colliding stale entry's plain-http one.
     with host.sudo():
         content = host.file(
-            _vhosts_dir(host) + "/cockpit.osgiliath.test_location"
+            _vhosts_dir(host) + f"/cockpit.{DOMAIN}_location"
         ).content.decode()
     assert "proxy_ssl_trusted_certificate /etc/nginx/certs/ca.crt" in content
-    assert "proxy_ssl_name cockpit.osgiliath.test" in content
+    assert f"proxy_ssl_name cockpit.{DOMAIN}" in content
     assert "127.0.0.1:82" not in content
     # D6: the console's websocket and event stream need the contract's
     # additional_nginx_headers; the template only emits them from that key.
