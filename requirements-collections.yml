@@ -6,5 +6,5 @@ collections:
     version: 2.2.2
   - name: git+https://github.com/ansible-collections/community.crypto.git
     version: 3.7.0
-  - name: git+https://github.com/freeipa/ansible-freeipa.git
-    version: v1.18.0
+  - name: git+https://github.com/OsgiliathEnterprise/ansible-freeipa.git
+    version: 1.18.0
