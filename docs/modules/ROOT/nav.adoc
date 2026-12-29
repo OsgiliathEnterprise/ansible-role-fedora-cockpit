@@ -1,0 +1,9 @@
+* xref:index.adoc[Overview (Why · What · How)]
+* xref:toc.adoc[Table of Contents]
+* Why
+** xref:why/explanation/pki-bound-console-and-additive-vhost.adoc[FreeIPA PKI Binding & Non-Destructive Vhost Union]
+* What
+** xref:what/explanation/dual-san-cert-and-proxy-union-architecture.adoc[Dual-SAN Certificate, Keytab Timer & Vhost Union Architecture]
+* How
+** xref:how/how-to/expose-cockpit-console-admin.adoc[Configure & Expose Cockpit via Reverse Proxy]
+** xref:how/reference/role-variables.adoc[Role Variables Reference]

@@ -1,0 +1,11 @@
+name: fedora-cockpit
+title: Cockpit Web Console
+version: ~
+nav:
+  - modules/ROOT/nav.adoc
+asciidoc:
+  attributes:
+    page-story-phase: configure
+    page-story-order: '32'
+    page-story-step: '2.13'
+    page-role-name: tcharl.fedora_cockpit

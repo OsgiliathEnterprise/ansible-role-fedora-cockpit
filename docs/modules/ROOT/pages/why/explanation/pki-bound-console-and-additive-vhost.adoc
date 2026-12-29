@@ -1,0 +1,12 @@
+= FreeIPA PKI Binding & Non-Destructive Vhost Union
+:description: Why tcharl.fedora_cockpit mints dual-SAN certificates from a dedicated FreeIPA sub-CA and additively unions its reverse-proxy vhost contract.
+:keywords: cockpit dedicated lightweight ca, additive virtual_hosts union rationale, cockpit websocket reverse proxy
+
+[.lead]
+Publishing a bare-metal hypervisor's Cockpit console (`:9090/tcp`) behind a shared edge reverse proxy introduces three classic failure modes: untrusted self-signed backend TLS, stalled WebSocket upgrades on `/cockpit/socket`, and container state clobbering when two Ansible plays configure `nginx-proxy`.
+
+== Why `tcharl.fedora_cockpit` Owns Both Ends of the Contract
+
+* **Self-identifying lightweight CA (`cockpit_idm_ca_name`):** FreeIPA's default `ipa` CA emits leaves with `CN=Certificate Authority`, which hides the CA identifier from idempotence gates. Creating a realm-named lightweight sub-CA (`CN=<REALM>,O=<REALM>`) lets both convergence gates and post-install assertions verify the exact issuer DN deterministically.
+* **Dual-SAN validation across split horizons:** `nginx-proxy` reaches Cockpit via a local `socat` container IP, so it must send `upstream_hostname: infra.<domain>` via SNI while internal LAN tools address `<host>.internal.<domain>`. Binding both `HTTPS/<enrolled>` and `HTTPS/<public>` principals in FreeIPA allows `ipacert` to sign one leaf valid for both FQDNs.
+* **Additive `virtual_hosts` union prevents sibling mount loss:** `tcharl.reverse_proxy` derives `nginx-proxy` container volumes and environment variables from the exact `virtual_hosts` list passed to it. Passing *only* Cockpit's vhost would recreate `nginx-proxy` without `idm.<domain>`'s `/etc/ipa` trust mount. By computing `caller_virtual_hosts ∪ cockpit_proxy_virtual_hosts` (superseding any duplicate caller entry by `name`), both plays remain safely composable (`osgiliath-configure.yml` and `osgiliath-configure-proxy-cockpit.yml`).

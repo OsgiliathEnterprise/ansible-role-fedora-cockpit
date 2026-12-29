@@ -1,0 +1,1 @@
+**Secures Fedora Cockpit (`cockpit.socket` on `:9090`) with a dual-SAN FreeIPA lightweight-CA certificate and unattended service-keytab renewal (`tcharl.fedora_cockpit`)** across `cockpit` and `reverse_proxy` — additively unioning its `infra.<domain>` WebSocket vhost onto `nginx-proxy` without clobbering existing `virtual_hosts` mounts or settings.

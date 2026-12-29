@@ -1,0 +1,22 @@
+= Dual-SAN Certificate, Keytab Timer & Vhost Union Architecture
+:description: Detailed task pipeline of tcharl.fedora_cockpit across cockpit, ipaservers, and reverse_proxy hosts.
+:keywords: 50-ansible-idm.cert, cockpit-cert-renew.timer, kadmin.local ktadd -norandkey, cockpit_effective_virtual_hosts
+
+[.lead]
+`tcharl.fedora_cockpit` runs in a single play targeting `reverse_proxy` and `cockpit` (often grouped under `cockpit_endpoint`), dispatching backend setup to `cockpit_proxy_upstream_group` and proxy vhost composition to `reverse_proxy`.
+
+image::architecture.svg[tcharl.fedora_cockpit certificate and vhost union pipeline]
+
+== 1. Cockpit Host & FreeIPA PKI Pipeline (`tasks/cockpit-host.yml`)
+
+* **Origin-aware socket & firewall (`tasks/cockpit.yml`):** Renders `/etc/cockpit/cockpit.conf` (allowing reverse-proxy HTTPS/WSS `Origins`), enables `cockpit.socket` (`9090/tcp`), and invokes xref:routing::index.adoc[`tcharl.ansible_routing`] to enable the `cockpit` service in `cockpit_firewalld_zone`.
+* **Lightweight CA, ACL & Dual-SAN Enrollment (`tasks/idm-certificate.yml`):**
+  ** Delegates to `ipaservers` to register `HTTPS/{{ cockpit_enrolled_hostname }}` and `HTTPS/{{ cockpit_public_hostname }}` (`skip_host_check: true`), create lightweight CA `{{ cockpit_idm_ca_name }}` plus `<CA>-acl` (`--servicecat=all`, profile `caIPAserviceCert`), and export `/etc/cockpit/ipa-ca.crt` (PEM intermediate).
+  ** Generates `/etc/cockpit/ws-certs.d/50-ansible-idm.key` (`0600`) locally (the private key never leaves the Cockpit host), submits a dual-SAN CSR when missing/wrong-issuer/within `cockpit_cert_renewal_threshold_days` (14 days), and concatenates `leaf + intermediate + key` into `/etc/cockpit/ws-certs.d/50-ansible-idm.cert` (`0600`) — sorting after `0-self-signed.cert` so `cockpit-ws` serves it immediately.
+* **Non-Rotating Keytab & Systemd Timer (`tasks/certificate-renewal.yml`):** Probes the FreeIPA KDB on `ipaservers`: generates `kvno 1` once via `kadmin.local ktadd`, or recovers an existing key without rotating `kvno` via `ktadd -norandkey`, installs `/etc/cockpit/https.keytab` (`0600`), scrubs `/tmp` staging files on `idm`, and enables weekly `cockpit-cert-renew.timer` (unit-scoped ccache in `/var/lib/cockpit-cert-renewal`).
+* **Post-converge assertions (`tasks/asserts.yml`):** Verifies all PEM/keytab files exist and asserts `issuer.commonName == cockpit_idm_ca_name` with validity past `+14d`.
+
+== 2. Additive Reverse-Proxy Union (`tasks/reverse-proxy.yml`)
+
+* Evaluates `cockpit_effective_virtual_hosts` in `set_fact` (preventing variable self-shadowing): filters out any stale caller `virtual_hosts` entry matching a `cockpit_proxy_virtual_hosts` `name` (emitting a debug notice) and appends the role's vhost merged with optional `cockpit_proxy_upstream_nic`, `cockpit_proxy_vhost_default_host`, and `cockpit_proxy_vhost_gen_certs`.
+* Invokes xref:reverse-proxy::index.adoc[`tcharl.reverse_proxy`] (`standalone_role: false`) with `verify_upstream_tls: true`, `proxy_ssl_trusted_certificate: /etc/ipa/ca.crt` (PEM root, avoiding PKCS#7 ca-trust bundles that NGINX OpenSSL rejects), `upstream_hostname: "{{ cockpit_public_hostname }}"`, and explicit WebSocket headers (`proxy_http_version 1.1`, `proxy_buffering off`, `Upgrade`, `Connection "upgrade"`, `gzip off`) required by `/cockpit/socket`.

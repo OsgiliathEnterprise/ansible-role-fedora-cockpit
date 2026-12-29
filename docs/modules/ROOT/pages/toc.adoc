@@ -1,0 +1,18 @@
+= Table of Contents — Cockpit Web Console
+:description: Complete Diataxis index for the tcharl.fedora_cockpit Antora documentation fragment.
+
+[.lead]
+Browse all documentation articles for `tcharl.fedora_cockpit` organized by **Why**, **What**, and **How**.
+
+== Why — Value & Rationale
+
+* **Explanation:** xref:why/explanation/pki-bound-console-and-additive-vhost.adoc[FreeIPA PKI Binding & Non-Destructive Vhost Union]
+
+== What — Architecture
+
+* **Explanation:** xref:what/explanation/dual-san-cert-and-proxy-union-architecture.adoc[Dual-SAN Certificate, Keytab Timer & Vhost Union Architecture]
+
+== How — Operations & Reference
+
+* **How-To Guide:** xref:how/how-to/expose-cockpit-console-admin.adoc[Configure & Expose Cockpit via Reverse Proxy]
+* **Reference:** xref:how/reference/role-variables.adoc[Role Variables Reference]

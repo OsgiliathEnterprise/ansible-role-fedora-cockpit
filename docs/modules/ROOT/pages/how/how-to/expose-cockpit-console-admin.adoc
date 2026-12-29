@@ -1,0 +1,75 @@
+= Configure & Expose Cockpit via Reverse Proxy
+:page-persona: admin
+:description: How to secure Fedora Cockpit with a FreeIPA PKI certificate and expose infra.<domain> additively through tcharl.reverse_proxy without clobbering sibling vhosts.
+:keywords: configure fedora cockpit ansible, cockpit_public_hostname infra, cockpit_endpoint group_vars, osgiliath-configure-proxy-cockpit
+
+[.lead]
+This operator guide shows how to bind Fedora Cockpit (`:9090`) to a FreeIPA-issued TLS certificate with unattended keytab renewal and publish it at `infra.<domain>` through `tcharl.reverse_proxy` while preserving all existing reverse-proxy virtual hosts.
+
+== Prerequisites
+
+* Both the target `cockpit` machine (typically the bare-metal hypervisor `host`) and the `reverse_proxy` machine (`rpi3`) are enrolled in FreeIPA (`tcharl.ansible_securehost`) so `/etc/ipa/ca.crt` is installed.
+* Public or split-horizon DNS for `infra.<domain>` points to `reverse_proxy` (`80/tcp`, `443/tcp`).
+* `company_realm_password` is provided via Ansible Vault for initial service-principal and CA ACL setup on `ipaservers`.
+
+== Steps
+
+=== 1. Group `cockpit` and `reverse_proxy` Under a Shared Endpoint Group
+
+In `ansible/inventories/configure-vms/hosts`, ensure both machines share an endpoint parent group (such as `cockpit_endpoint`) so they see the same `cockpit_*` variables:
+
+[source,ini]
+----
+[cockpit]
+host
+
+[reverse_proxy]
+rpi3
+
+[cockpit_endpoint:children]
+cockpit
+reverse_proxy
+----
+
+=== 2. Configure `cockpit_endpoint` Variables
+
+Create or edit `ansible/inventories/configure-vms/group_vars/cockpit_endpoint/vars.yml`:
+
+[source,yaml]
+----
+cockpit_public_hostname: infra.<domain>
+cockpit_enrolled_hostname: host.internal.<domain>
+cockpit_proxy_vhost_default_host: true
+cockpit_proxy_vhost_gen_certs: true
+----
+
+IMPORTANT: Do **not** duplicate `infra.<domain>` inside `group_vars/reverse_proxy/vars.yml`. `tcharl.fedora_cockpit` owns its vhost contract and automatically unions it with `virtual_hosts` at converge time (superseding any stale duplicate by `name`). If multiple vhosts on `reverse_proxy` verify upstream certificates against `/etc/ipa/ca.crt`, you may override `cockpit_proxy_virtual_hosts` in `group_vars/cockpit_endpoint/vars.yml` to add `proxy_ssl_trusted_certificate_name: infra.<domain>-upstream-ca.crt` (see xref:reverse-proxy::how/how-to/expose-service-proxy-user.adoc[Expose a Web Service via `virtual_hosts`]).
+
+=== 3. Converge the Proxy & Cockpit Plays
+
+Run the full configuration playbook — or run the focused two-play playbook `osgiliath-configure-proxy-cockpit.yml` from `ansible/`:
+
+[source,bash]
+----
+ansible-playbook -i inventories/configure-vms osgiliath-configure-proxy-cockpit.yml --vault-password-file .vault_pass.txt -K
+----
+
+== Verification
+
+. On the `cockpit` host, confirm the combined FreeIPA certificate, keytab, socket, and weekly renewal timer are active:
++
+[source,bash]
+----
+sudo systemctl status cockpit.socket cockpit-cert-renew.timer
+sudo openssl x509 -in /etc/cockpit/ws-certs.d/50-ansible-idm.leaf -noout -subject -issuer -ext subjectAltName -dates
+----
++
+. On `reverse_proxy` (`rpi3`), verify that `nginx-proxy` kept sibling volume mounts (such as `/etc/ipa` from `idm.<domain>`) alongside the `infra.<domain>` `socat` forwarder:
++
+[source,bash]
+----
+sudo docker inspect nginx-proxy --format '{{json .Mounts}}'
+sudo docker ps --filter "name=infra"
+----
++
+. Open `https://infra.<domain>` in a browser (or test with `curl -I https://infra.<domain>`) and sign in with your FreeIPA or local administrator credentials to confirm interactive WebSocket shell and metrics streaming work.

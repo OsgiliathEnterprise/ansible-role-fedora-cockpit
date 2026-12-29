@@ -1,0 +1,33 @@
+= Cockpit Web Console (`tcharl.fedora_cockpit`)
+:description: FreeIPA lightweight-CA TLS certificate binding, non-rotating keytab renewal, and additive reverse-proxy vhost union for Fedora Cockpit.
+:keywords: fedora cockpit freeipa tls, 50-ansible-idm.cert, cockpit reverse proxy websocket, additive virtual_hosts union, tcharl.fedora_cockpit
+
+[.lead]
+include::partial$pitch.adoc[]
+
+== Why — Value & Lifecycle Position
+
+* **Eliminates self-signed Cockpit certificates:** Replaces `0-self-signed.cert` with `/etc/cockpit/ws-certs.d/50-ansible-idm.cert` issued by a dedicated FreeIPA lightweight sub-CA carrying both the enrolled host FQDN and `cockpit_public_hostname` (`infra.<domain>`), renewed weekly via a non-rotating `0600` service keytab.
+* **Non-destructive vhost union after `tcharl.reverse_proxy` (`2.12` → `2.13`):** Runs as the final configure-phase play across `reverse_proxy` and `cockpit`, unioning its role-owned `infra.<domain>` vhost with the inventory's `virtual_hosts` so sibling container mounts (such as `idm.<domain>`'s `/etc/ipa` volume) are never stripped.
+* Rationale: xref:why/explanation/pki-bound-console-and-additive-vhost.adoc[FreeIPA PKI Binding & Non-Destructive Vhost Union].
+
+== What — Illustrated Architecture
+
+image::architecture.svg[tcharl.fedora_cockpit FreeIPA PKI and additive reverse-proxy vhost union]
+
+`tcharl.fedora_cockpit` dispatches host-specific tasks to `cockpit` (Cockpit socket, firewalld via xref:routing::index.adoc[`tcharl.ansible_routing`], dual-SAN FreeIPA certificate + `cockpit-cert-renew.timer`) and composes `cockpit_effective_virtual_hosts` into xref:reverse-proxy::index.adoc[`tcharl.reverse_proxy`] on `rpi3`. See xref:what/explanation/dual-san-cert-and-proxy-union-architecture.adoc[Dual-SAN Certificate, Keytab Timer & Vhost Union Architecture].
+
+== How — Quick Usage & Configuration
+
+[source,yaml]
+----
+# ansible/inventories/configure-vms/group_vars/cockpit_endpoint/vars.yml
+cockpit_public_hostname: infra.osgiliath.net
+cockpit_enrolled_hostname: host.internal.osgiliath.net
+cockpit_proxy_vhost_default_host: true
+cockpit_proxy_vhost_gen_certs: true
+----
+
+* Step-by-step recipe: xref:how/how-to/expose-cockpit-console-admin.adoc[Configure & expose Cockpit via the reverse proxy]
+* Variables: xref:how/reference/role-variables.adoc[Role variables reference]
+* Full index: xref:toc.adoc[Fragment Table of Contents]
